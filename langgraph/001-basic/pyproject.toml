@@ -1,0 +1,8 @@
+[project]
+name = "001-basic"
+version = "0.1.0"
+description = "Smallest possible LangGraph graph: one node, one state"
+requires-python = ">=3.12"
+dependencies = [
+    "langgraph>=1.3.6",
+]

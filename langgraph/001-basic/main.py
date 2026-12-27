@@ -15,6 +15,46 @@ from typing import TypedDict
 from langgraph.graph import START, END, StateGraph
 
 
+# --- What is a TypedDict? ---
+#
+# A plain dict can hold anything, so nothing tells you which keys to expect:
+#
+#   user = {"name": "Ada", "age": 36}
+#
+# A TypedDict describes the expected keys and the type of each value:
+#
+#   class User(TypedDict):
+#       name: str
+#       age: int
+#
+# Example 1: it is still a normal dict. You create and read it the same way.
+#
+#   user: User = {"name": "Ada", "age": 36}
+#   user["name"]   # "Ada"
+#   type(user)     # <class 'dict'>
+#
+# Example 2: your editor or a type checker (mypy, pyright) can spot mistakes.
+#
+#   user: User = {"name": "Ada", "age": "old"}   # wrong type: age must be an int
+#   user["nmae"]                                 # typo: User has no such key
+#
+# Example 3: Python itself does NOT check the types when the program runs.
+#
+#   user: User = {"name": "Ada", "age": "old"}   # runs without any error
+#
+# Example 4: all keys are required by default; total=False makes them optional.
+#
+#   user: User = {"name": "Ada"}                 # type checker: "age" is missing
+#
+#   class PartialUser(TypedDict, total=False):
+#       name: str
+#       age: int
+#
+#   user: PartialUser = {"name": "Ada"}          # fine
+#   user["age"]                                  # KeyError: it was never set
+#   user.get("age")                              # None: safe way to read it
+
+
 # 1. STATE: the data that flows through the graph.
 # At runtime this is a normal dict, e.g. {"name": "Ada", "reply": "Hello, Ada!"}.
 # total=False makes every key optional. We need that because "reply" doesn't

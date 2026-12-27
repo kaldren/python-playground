@@ -1,6 +1,6 @@
-# A minimal LangGraph program: a graph with a single step that builds a greeting.
+# A minimal LangGraph program: a graph with two steps that build a greeting.
 #
-#   START -> greet -> END
+#   START -> greet -> add_age -> END
 #
 # LangGraph models a program as a graph:
 #   - state: the data that is shared by all steps
@@ -56,25 +56,26 @@ from langgraph.graph import START, END, StateGraph
 
 
 # 1. STATE: the data that flows through the graph.
-# At runtime this is a normal dict, e.g. {"name": "Ada", "reply": "Hello, Ada!"}.
-# total=False makes every key optional. We need that because "reply" doesn't
-# exist yet when the graph starts; the greet node adds it.
-class Greeting(TypedDict, total=False):
+# At runtime this is a normal dict, e.g. {"name": "Ada", "age": 36, "reply": "..."}.
+# "reply" doesn't exist yet when the graph starts; the greet node adds it. That
+# works because Python doesn't enforce the required keys (see example 3).
+class Greeting(TypedDict):
     name: str  # input: who to greet
-    reply: str  # output: filled in by the greet node
+    age: int  # input: their age, used by the add_age node
+    reply: str  # output: created by greet, extended by add_age
 
 
-# 2. NODE: one step of work.
+# 2. NODES: each one is a step of work.
 # A node receives the current state and returns only the keys it wants to change.
 #
 # Does the return update the state? Yes, but not directly: it hands LangGraph a
 # dict of changes, and LangGraph merges them in after the function finishes.
 #
-#   state before greet:  {"name": "Ada"}
+#   state before greet:  {"name": "Ada", "age": 36}
 #   greet returns:       {"reply": "Hello, Ada!"}
-#   state after merge:   {"name": "Ada", "reply": "Hello, Ada!"}
+#   state after merge:   {"name": "Ada", "age": 36, "reply": "Hello, Ada!"}
 #
-# The next node sees the merged state. Here the next stop is END, so the merged
+# The next node (add_age) sees the merged state. After the last node, the merged
 # state is what invoke() returns.
 #
 # What happens to each key:
@@ -92,6 +93,13 @@ def greet(state: Greeting):
     return {"reply": "Hello, " + state["name"] + "!"}
 
 
+# The second node runs after greet, so it can read the "reply" that greet made.
+# It returns "reply" again, and the longer text replaces the old one.
+# str() is needed because age is an int, and + can't join text and a number.
+def add_age(state: Greeting):
+    return {"reply": state["reply"] + " You are " + str(state["age"]) + " years old."}
+
+
 # 3. GRAPH: connect the pieces.
 # Passing Greeting tells the graph what its state looks like.
 builder = StateGraph(Greeting)
@@ -100,9 +108,13 @@ builder = StateGraph(Greeting)
 # the edges refer to; the second argument is the function to run.
 builder.add_node("greet", greet)
 
-# Edges set the order: begin with "greet", then finish.
+# The second step. A verb like "add_age" keeps the node distinct from the "age" key.
+builder.add_node("add_age", add_age)
+
+# Edges set the order: begin with "greet", then "add_age", then finish.
 builder.add_edge(START, "greet")
-builder.add_edge("greet", END)
+builder.add_edge("greet", "add_age")
+builder.add_edge("add_age", END)
 
 # compile() checks the structure (e.g. that edges point to nodes that exist)
 # and turns the builder into an app that can be run.
@@ -110,8 +122,9 @@ app = builder.compile()
 
 
 # 4. RUN: invoke() takes the initial state, runs the graph from START to END,
-# and returns the final state: {"name": "Ada", "reply": "Hello, Ada!"}.
-result = app.invoke({"name": "Ada"})
+# and returns the final state with all three keys: name, age and reply.
+result = app.invoke({"name": "Kaloyan", "age": 33})
 
-# Pick the greeting out of the final state. Prints: Hello, Ada!
+# Pick the greeting out of the final state.
+# Prints: Hello, Kaloyan! You are 33 years old.
 print(result["reply"])

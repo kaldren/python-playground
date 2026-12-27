@@ -66,9 +66,29 @@ class Greeting(TypedDict, total=False):
 
 # 2. NODE: one step of work.
 # A node receives the current state and returns only the keys it wants to change.
-# LangGraph merges the returned dict into the state, so "name" is kept even
-# though it isn't returned here.
+#
+# Does the return update the state? Yes, but not directly: it hands LangGraph a
+# dict of changes, and LangGraph merges them in after the function finishes.
+#
+#   state before greet:  {"name": "Ada"}
+#   greet returns:       {"reply": "Hello, Ada!"}
+#   state after merge:   {"name": "Ada", "reply": "Hello, Ada!"}
+#
+# The next node sees the merged state. Here the next stop is END, so the merged
+# state is what invoke() returns.
+#
+# What happens to each key:
+#   - returned and new:             added (like "reply" here)
+#   - returned and already there:   replaced ({"name": "Bob"} would overwrite "Ada")
+#   - not returned:                 left as it was (like "name" here)
+#
+# Replacing is the default. A key can instead have a "reducer", a function that
+# combines the old and new values, e.g. to append messages to a chat history.
+#
+# Don't change the state directly (state["reply"] = "..."). LangGraph takes its
+# updates from the returned dict, so always return your changes.
 def greet(state: Greeting):
+    # Read "name" from the state, and return the update for "reply".
     return {"reply": "Hello, " + state["name"] + "!"}
 
 

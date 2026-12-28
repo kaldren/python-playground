@@ -1,0 +1,31 @@
+# Runs PostgreSQL in a container. Only 03_postgres.py needs it.
+#
+#   docker compose up -d --wait   start it and wait until it accepts connections
+#   docker compose down           stop it, keep the data
+#   docker compose down -v        stop it and DELETE the data
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      # Fine for a local playground, never for a real database.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: langgraph
+    ports:
+      # "address:port on your machine:port in the container".
+      # 127.0.0.1 means that only your own machine can connect. 5442 avoids a clash
+      # with other PostgreSQL servers, which usually use 5432.
+      - "127.0.0.1:5442:5432"
+    volumes:
+      # A named volume keeps the data when the container is removed.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # This is how "--wait" knows that the database is ready.
+      test: ["CMD-SHELL", "pg_isready -U postgres -d langgraph"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
